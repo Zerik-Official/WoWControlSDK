@@ -7,12 +7,15 @@
 #include "core/api/SummonAPI.h"
 #include "core/api/TradeAPI.h"
 #include "core/api/DuelAPI.h"
+#include "core/api/ReadyCheckAPI.h"
 #include "core/api/BattlefieldAPI.h"
 #include "core/api/ChatAPI.h"
+#include "core/native/NameCache.h"
 #include "core/native/ObjectManager.h"
 #include "core/native/PlayerInfo.h"
 #include "offsets/OffsetsSocial.h"
 #include <Windows.h>
+#include <algorithm>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -55,8 +58,12 @@ namespace Runtime
                 "DUEL_FINISHED",
                 "DUEL_OUTOFBOUNDS",
                 "DUEL_INBOUNDS",
-                "UPDATE_BATTLEFIELD_STATUS"
+                "UPDATE_BATTLEFIELD_STATUS",
+                "READY_CHECK",
+                "READY_CHECK_FINISHED"
             };
+
+            constexpr uint64_t READY_CHECK_WARNING_MS = 10000;
 
             std::unordered_map<std::string, int> s_suppressed;
             SRWLOCK s_suppressLock = SRWLOCK_INIT;
@@ -99,6 +106,14 @@ namespace Runtime
                 if (value.is_number()) return static_cast<int64_t>(value.get<double>());
                 if (value.is_string()) return std::strtoll(value.get<std::string>().c_str(), nullptr, 10);
                 return 0;
+            }
+
+            bool argTrue(const SDK::Json& args, size_t index)
+            {
+                if (!args.is_array() || index >= args.size()) return false;
+                const SDK::Json& value = args[index];
+                if (value.is_boolean()) return value.get<bool>();
+                return argInteger(args, index) != 0;
             }
 
             SDK::Json argValue(const SDK::Json& args, size_t index)
@@ -306,6 +321,31 @@ namespace Runtime
                 EventPipe::PushEvent("duel.boundsChanged", data, timeMs);
             }
 
+            void onReadyCheck(const SDK::Json& args, uint64_t timeMs)
+            {
+                std::string initiator = argString(args, 0);
+                int64_t seconds = (std::max)(argInteger(args, 1), static_cast<int64_t>(0));
+                std::string self = NameCache::lookup(WoW::GetLocalGUID(), false).name;
+                bool byPlayer = !initiator.empty() && initiator == self;
+                CoreAPI::ReadyCheck::SetStarted(initiator, byPlayer, timeMs, static_cast<uint64_t>(seconds) * 1000);
+                EventPipe::PushEvent("readyCheck.started", Rpc::makeReadyCheckJson(CoreAPI::ReadyCheck::Get(), timeMs), timeMs);
+            }
+
+            void onReadyCheckFinished(const SDK::Json& args, uint64_t timeMs)
+            {
+                CoreAPI::ReadyCheckInfo info = CoreAPI::ReadyCheck::SetFinished();
+                if (!info.pending)
+                    return;
+
+                bool preempted = argTrue(args, 0);
+                SDK::Json data = Rpc::makeReadyCheckJson(info, timeMs);
+                data["pending"] = false;
+                data["timeLeftMs"] = 0;
+                data["preempted"] = preempted;
+                data["afk"] = !info.answered && !info.byPlayer && !preempted;
+                EventPipe::PushEvent("readyCheck.finished", data, timeMs);
+            }
+
             void onBattlefieldStatus(uint64_t timeMs)
             {
                 for (int i = 1; i <= Offsets::Battlefield::MAX_QUEUES; i++)
@@ -366,6 +406,31 @@ namespace Runtime
             else if (eventName == "DUEL_OUTOFBOUNDS")       onDuelBounds(false, timeMs);
             else if (eventName == "DUEL_INBOUNDS")          onDuelBounds(true, timeMs);
             else if (eventName == "UPDATE_BATTLEFIELD_STATUS") onBattlefieldStatus(timeMs);
+            else if (eventName == "READY_CHECK")            onReadyCheck(args, timeMs);
+            else if (eventName == "READY_CHECK_FINISHED")   onReadyCheckFinished(args, timeMs);
+        }
+
+        void Poll()
+        {
+            CoreAPI::ReadyCheckInfo info = CoreAPI::ReadyCheck::Get();
+            if (!info.pending || info.answered || info.byPlayer || info.warned || info.durationMs == 0)
+                return;
+
+            uint64_t timeMs = now();
+            uint64_t left = CoreAPI::ReadyCheck::TimeLeftMs(info, timeMs);
+            if (left == 0 || left > READY_CHECK_WARNING_MS || !CoreAPI::ReadyCheck::MarkWarned())
+                return;
+
+            EventPipe::PushEvent("readyCheck.expiring", Rpc::makeReadyCheckJson(info, timeMs), timeMs);
+        }
+
+        void OnReadyCheckAnswered(bool ready)
+        {
+            if (!CoreAPI::ReadyCheck::SetAnswered(ready))
+                return;
+
+            uint64_t timeMs = now();
+            EventPipe::PushEvent("readyCheck.answered", Rpc::makeReadyCheckJson(CoreAPI::ReadyCheck::Get(), timeMs), timeMs);
         }
 
         void OnInviteAnswered(bool accepted, uint32_t roles)
