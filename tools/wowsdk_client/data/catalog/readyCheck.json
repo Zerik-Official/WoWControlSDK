@@ -1,0 +1,36 @@
+{
+  "name": "readyCheck",
+  "title": {
+    "en": "Ready checks",
+    "es": "Comprobaciones de listos"
+  },
+  "icon": "timer",
+  "methods": [
+    {
+      "name": "readyCheck.get",
+      "description": {
+        "en": "Current ready check of the group leader, with the time left and your answer.",
+        "es": "Comprobación de listos actual del líder, con el tiempo que queda y tu respuesta."
+      }
+    },
+    {
+      "name": "readyCheck.confirm",
+      "description": {
+        "en": "Answer the ready check as Ready or Not ready.",
+        "es": "Responde a la comprobación como Listo o No listo."
+      },
+      "params": [
+        {
+          "name": "ready",
+          "type": "boolean",
+          "required": true,
+          "default": true,
+          "description": {
+            "en": "Ready (true) or not ready (false)",
+            "es": "Listo (true) o no listo (false)"
+          }
+        }
+      ]
+    }
+  ]
+}
