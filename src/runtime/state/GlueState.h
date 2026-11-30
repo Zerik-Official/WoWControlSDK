@@ -46,7 +46,9 @@ namespace Runtime
         bool    isGameplayReady();
         bool    isLoginLatched();
         void    setLoginLatch(bool value);
-        LoginResult waitForLoginResult(int timeoutMs);
+        LoginResult waitForLoginResult(int timeoutMs, int authCodeTimeoutMs);
+        void    setAuthChallengeOpen(bool open);
+        bool    isAuthChallengeOpen();
 
         void    requestEnterWorld(const std::string& name, int index);
         void    tryEnterWorld();

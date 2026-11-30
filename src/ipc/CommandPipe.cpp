@@ -7,7 +7,9 @@
 #include "rpc/protocol/Response.h"
 #include "runtime/Runtime.h"
 #include "utils/json/Json.h"
+#include <atomic>
 #include <string>
+#include <thread>
 
 namespace CommandPipe {
 
@@ -85,6 +87,38 @@ std::string handleRequest(const std::string& raw, HANDLE pipe)
     return Rpc::dispatch(raw, Runtime::registry());
 }
 
+void respond(HANDLE pipe, const std::string& response)
+{
+    DWORD written = 0;
+    WriteFile(pipe, response.c_str(), (DWORD)response.size(), &written, nullptr);
+    FlushFileBuffers(pipe);
+    DisconnectNamedPipe(pipe);
+}
+
+std::atomic<bool> s_loginRunning{false};
+
+bool startLogin(HANDLE pipe, const std::string& request)
+{
+    Rpc::Request req = Rpc::Request::fromRaw(request);
+    if (!req.valid || req.method != "client.login" || s_loginRunning.exchange(true))
+        return false;
+    std::thread([pipe, request]() {
+        std::string response;
+        try
+        {
+            response = handleRequest(request, pipe);
+        }
+        catch (...)
+        {
+            response = Rpc::makeError(static_cast<int>(Rpc::ErrorCode::InternalError), "Internal error", 0);
+        }
+        respond(pipe, response);
+        CloseHandle(pipe);
+        s_loginRunning.store(false);
+    }).detach();
+    return true;
+}
+
 }
 
 DWORD WINAPI threadProc(LPVOID)
@@ -112,6 +146,8 @@ DWORD WINAPI threadProc(LPVOID)
         if (connected) {
             std::string request;
             ReadStatus status = readRequest(hPipe, request);
+            if (status == ReadStatus::Ok && startLogin(hPipe, request))
+                continue;
 
             std::string response;
             if (status == ReadStatus::Ok)
@@ -122,10 +158,7 @@ DWORD WINAPI threadProc(LPVOID)
             else
                 response = Rpc::makeError(static_cast<int>(Rpc::ErrorCode::ParseError), "Read error", 0);
 
-            DWORD written = 0;
-            WriteFile(hPipe, response.c_str(), (DWORD)response.size(), &written, nullptr);
-            FlushFileBuffers(hPipe);
-            DisconnectNamedPipe(hPipe);
+            respond(hPipe, response);
         }
 
         CloseHandle(hPipe);

@@ -134,7 +134,7 @@ Los eventos también se guardan en un búfer circular que `events.getHistory` pu
 | Hilo | Rol |
 | --- | --- |
 | Hilo del juego (main/frame) | Ejecuta el bucle de frames de WoW. El SDK se ejecuta en él mediante un handler idle registrado en el scheduler del juego. Los callbacks de hooks y `StateCache::update()` se ejecutan aquí. Las lecturas de memoria ocurren en este hilo. |
-| Hilo del pipe RPC | Acepta conexiones del pipe de comandos, lee una petición y la despacha. Bloquea en `ReadFile`. |
+| Hilo del pipe RPC | Acepta conexiones del pipe de comandos, lee una petición y la despacha. Bloquea en `ReadFile`. `client.login` pasa a su propio hilo, así que las demás peticiones se atienden mientras un login espera su resultado. |
 | Hilo de aceptación del pipe de eventos | Acepta un cliente del pipe de eventos, realiza el saludo de autenticación y después espera a que ese cliente se desconecte. |
 | Hilo de escritura del pipe de eventos | Envía los eventos en cola al cliente conectado con `WriteFile`. |
 | Hilo de inicialización de la DLL | Se inicia desde `DllMain` e inicializa logging, hooks, motor Lua, runtime y pipes. |

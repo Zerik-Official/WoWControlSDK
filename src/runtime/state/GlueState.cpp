@@ -2,6 +2,7 @@
 #include "core/native/ClientState.h"
 #include "hooks/GlueHooks.h"
 #include "client/login/LoginAPI.h"
+#include <atomic>
 #include <mutex>
 #include <Windows.h>
 #include <cstring>
@@ -12,6 +13,17 @@ namespace Runtime
     namespace Glue
     {
         static bool s_loginLatch = false;
+        static std::atomic<bool> s_authChallengeOpen{false};
+
+        void setAuthChallengeOpen(bool open)
+        {
+            s_authChallengeOpen.store(open);
+        }
+
+        bool isAuthChallengeOpen()
+        {
+            return s_authChallengeOpen.load();
+        }
 
         Screen getScreen()
         {
@@ -75,15 +87,29 @@ namespace Runtime
             return LoginResult::FAILED;
         }
 
-        LoginResult waitForLoginResult(int timeoutMs)
+        LoginResult waitForLoginResult(int timeoutMs, int authCodeTimeoutMs)
         {
-            auto start = std::chrono::steady_clock::now();
+            auto last = std::chrono::steady_clock::now();
+            long long waitedMs = 0;
+            long long codeMs = 0;
 
             while (true)
             {
-                if (std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::steady_clock::now() - start).count() >= timeoutMs)
-                    return LoginResult::TIMEOUT;
+                auto now = std::chrono::steady_clock::now();
+                long long stepMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - last).count();
+                last = now;
+                if (isAuthChallengeOpen())
+                {
+                    codeMs += stepMs;
+                    if (codeMs >= authCodeTimeoutMs)
+                        return LoginResult::TIMEOUT;
+                }
+                else
+                {
+                    waitedMs += stepMs;
+                    if (waitedMs >= timeoutMs)
+                        return LoginResult::TIMEOUT;
+                }
 
                 const char* resultStr = Hooks::Glue::getCapturedLoginResult();
                 if (resultStr)
@@ -100,6 +126,7 @@ namespace Runtime
         void initialize()
         {
             s_loginLatch = false;
+            s_authChallengeOpen.store(false);
         }
 
         static std::mutex s_enterMutex;

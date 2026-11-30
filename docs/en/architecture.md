@@ -134,7 +134,7 @@ Events are also stored in a circular buffer that `events.getHistory` can read. T
 | Thread | Role |
 | --- | --- |
 | Game thread (main/frame) | Runs the WoW frame loop. The SDK runs on it through an idle handler registered in the game scheduler. Hook callbacks and `StateCache::update()` execute here. Game memory reads happen on this thread. |
-| RPC pipe thread | Accepts command pipe connections, reads one request and dispatches it. Blocks on `ReadFile`. |
+| RPC pipe thread | Accepts command pipe connections, reads one request and dispatches it. Blocks on `ReadFile`. `client.login` is handed to its own thread, so other requests are served while a login waits for its result. |
 | Event pipe accept thread | Accepts one event pipe client, performs the authentication handshake and then waits for that client to disconnect. |
 | Event pipe write thread | Pushes queued events to the connected client with `WriteFile`. |
 | DLL initialization thread | Started from `DllMain`, initializes logging, hooks, the Lua engine, the runtime and the pipes. |

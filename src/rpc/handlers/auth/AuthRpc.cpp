@@ -90,6 +90,9 @@ namespace Rpc
         return true;
     }
 
+    static constexpr int LOGIN_RESULT_TIMEOUT_MS = 20000;
+    static constexpr int AUTH_CODE_TIMEOUT_MS = 180000;
+
     static Json handleLogin(const Json& params)
     {
         std::string username, password, realmList, realmName;
@@ -116,7 +119,7 @@ namespace Rpc
 
         Hooks::Glue::setLoginPending();
 
-        Runtime::LoginResult r = Runtime::Glue::waitForLoginResult(20000);
+        Runtime::LoginResult r = Runtime::Glue::waitForLoginResult(LOGIN_RESULT_TIMEOUT_MS, AUTH_CODE_TIMEOUT_MS);
 
         Json result;
         if (r == Runtime::LoginResult::OK)
