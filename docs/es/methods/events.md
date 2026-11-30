@@ -7,7 +7,7 @@ Los eventos se dividen en dos grupos:
 | Grupo | Entrega | Ejemplos |
 | --- | --- | --- |
 | Eventos de la UI de WoW | Se envían solo después de `events.subscribe` | `PLAYER_LOGIN`, `PLAYER_ENTERING_WORLD`, `UNIT_HEALTH`, `ZONE_CHANGED` |
-| Eventos del SDK | Se envían automáticamente | `client.screenChanged`, `client.disconnected`, `client.authChallenge*`, `client.realmList*`, `loading.*`, `friends.*`, `group.invite*`, `summon.*`, `lfg.*`, `trade.*`, `duel.*`, `battlefield.*`, `chat.whisperReceived`, `lua.*` |
+| Eventos del SDK | Se envían automáticamente | `client.screenChanged`, `client.disconnected`, `client.authChallenge*`, `client.realmList*`, `loading.*`, `friends.*`, `group.invite*`, `summon.*`, `lfg.*`, `trade.*`, `duel.*`, `readyCheck.*`, `battlefield.*`, `chat.whisperReceived`, `lua.*` |
 
 Todo evento que llega al pipe de eventos también se guarda en el búfer de historial.
 
@@ -238,6 +238,10 @@ Ninguno.
 | `duel.accepted` | Aceptaste el duelo | Objeto de duelo más `reason: "accepted"` |
 | `duel.closed` | La solicitud o el duelo terminaron | Objeto de duelo más `reason`: `"declined"`, `"cancelled"`, `"forfeited"` o `"finished"` |
 | `duel.boundsChanged` | Saliste o volviste a entrar en la zona del duelo | `{"inBounds": <bool>}` |
+| `readyCheck.started` | El líder del grupo inició una comprobación de listos | [Objeto de comprobación](readycheck.md#readycheckget); `byPlayer` es `true` cuando la iniciaste tú |
+| `readyCheck.expiring` | Quedan diez segundos y no has respondido | Objeto de comprobación |
+| `readyCheck.answered` | Respondiste, con el launcher o con los botones del juego | Objeto de comprobación con `answered: true` y `ready` |
+| `readyCheck.finished` | La comprobación terminó | Objeto de comprobación más `preempted` (otra la sustituyó) y `afk` (`true` cuando terminó sin tu respuesta) |
 | `battlefield.statusChanged` | Una cola cambió de estado | [Objeto de cola](battlefield.md#battlefieldgetqueues) más `previousStatusId` |
 | `battlefield.ready` | Un campo de batalla o una arena está listo para entrar | Objeto de cola |
 | `chat.whisperReceived` | Recibiste un susurro | `{"battleNet", "text", "author", "language", "status", "lineId", "guid", "presenceId", "player", "args"}`; `status` es `"AFK"`, `"DND"`, `"GM"` o vacío, `presenceId` solo tiene valor en susurros de Battle.net, `player` es el [objeto de jugador](#objeto-de-jugador) de quien susurra (`null` en Battle.net) y `args` contiene los argumentos originales del evento |
@@ -272,7 +276,7 @@ Los eventos sociales describen al otro jugador con un objeto `player`, leído de
 {"race": 11, "gender": 1, "classId": 7}
 ```
 
-Los eventos sociales, de comercio, de duelo, de colas y de susurros se construyen a partir de los eventos de WoW correspondientes (`PARTY_INVITE_REQUEST`, `CONFIRM_SUMMON`, `LFG_PROPOSAL_SHOW`, `FRIENDLIST_UPDATE`, `TRADE_*`, `DUEL_*`, `UPDATE_BATTLEFIELD_STATUS`, `CHAT_MSG_WHISPER`…) sin necesidad de suscribirse a ellos, y sus datos se leen de memoria. También se informan las respuestas dadas con los botones del propio juego, porque el SDK sigue las funciones nativas que hay detrás de esos botones. Los eventos de amigos solo comparan entradas ya conocidas en la misma sesión, así que al iniciar sesión no se informa de cada amigo conectado. Cuando el SDK cierra un diálogo del juego después de responder por ti, el evento de WoW que usa para cerrarlo no se informa como un evento nuevo del SDK.
+Los eventos sociales, de comercio, de duelo, de colas y de susurros se construyen a partir de los eventos de WoW correspondientes (`PARTY_INVITE_REQUEST`, `CONFIRM_SUMMON`, `LFG_PROPOSAL_SHOW`, `FRIENDLIST_UPDATE`, `TRADE_*`, `DUEL_*`, `READY_CHECK*`, `UPDATE_BATTLEFIELD_STATUS`, `CHAT_MSG_WHISPER`…) sin necesidad de suscribirse a ellos, y sus datos se leen de memoria. También se informan las respuestas dadas con los botones del propio juego, porque el SDK sigue las funciones nativas que hay detrás de esos botones. Los eventos de amigos solo comparan entradas ya conocidas en la misma sesión, así que al iniciar sesión no se informa de cada amigo conectado. Cuando el SDK cierra un diálogo del juego después de responder por ti, el evento de WoW que usa para cerrarlo no se informa como un evento nuevo del SDK.
 
 Los eventos de carga se sondean desde memoria una vez por frame en lugar de engancharse desde Lua, y `loading.progress` se emite como máximo una vez cada 100 milisegundos. Una pantalla de carga solo se informa mientras existe la barra de carga del cliente, por lo que la pantalla que se dibuja y se destruye en el mismo frame al salir a la lista de personajes no genera eventos.
 
