@@ -138,11 +138,77 @@ jobs:
         shell: pwsh
         run: '"number=$("${{ github.ref_name }}".TrimStart("v"))" >> $env:GITHUB_OUTPUT'
 
+      - name: Complete the release notes
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}"
+          $notes = (Get-Content "docs/releases/$version.md" -Raw).TrimEnd()
+          $fence = '```'
+
+          if ($notes -notmatch '(?m)^## Package contents') {
+            $notes += @"
+
+
+          ## Package contents
+
+          ${fence}text
+          WoWControlSDK-$version/
+          ├── binaries/
+          │   ├── WoWControlSDK.dll
+          │   └── WowInjector.exe
+          ├── LICENSE
+          └── manifest.json
+          $fence
+
+          ${fence}text
+          WoWControlClient-$version/
+          ├── WoWControlClient.exe
+          ├── _internal/
+          ├── binaries/
+          │   ├── WoWControlSDK.dll
+          │   └── WowInjector.exe
+          └── LICENSE
+          $fence
+          "@
+          }
+
+          if ($notes -notmatch '(?m)^## Requirements') {
+            $notes += @"
+
+
+          ## Requirements
+
+          - Windows 7 or later for the SDK; Windows 10 or 11 for WoWControl Client.
+          - World of Warcraft 3.3.5a (32-bit client).
+          - To run the client from source: Python 3.10 or later with the packages of ``requirements.txt``.
+          "@
+          }
+
+          if ($notes -notmatch '(?m)^## Verify the download') {
+            $notes += @"
+
+
+          ## Verify the download
+
+          ${fence}powershell
+          Get-FileHash .\WoWControlSDK.dll -Algorithm SHA256
+          $fence
+
+          The hash must match ``artifacts["WoWControlSDK.dll"].sha256`` in ``manifest.json``. The commit the DLL was built from can be checked without the game:
+
+          ${fence}powershell
+          .\WowInjector.exe --dll .\WoWControlSDK.dll --call dll.getInfo
+          $fence
+          "@
+          }
+
+          Set-Content release-notes.md "$notes`n" -Encoding UTF8
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: WoWControlSDK ${{ steps.version.outputs.number }}
-          body_path: docs/releases/${{ github.ref_name }}.md
+          body_path: release-notes.md
           generate_release_notes: true
           make_latest: true
           files: |
