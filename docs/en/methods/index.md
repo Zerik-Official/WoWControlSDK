@@ -30,6 +30,7 @@ Every RPC method belongs to a domain. Each domain has its own page with the para
 | [lfg.*](lfg.md) | 4 | Read and answer Dungeon Finder proposals |
 | [trade.*](trade.md) | 6 | Read and answer trade requests and the trade window |
 | [duel.*](duel.md) | 3 | Read, accept and decline duels |
+| [readyCheck.*](readycheck.md) | 2 | Read and answer the ready check of the group leader |
 | [chat.*](chat.md) | 3 | Send chat on any channel and reply to whispers |
 | [battlefield.*](battlefield.md) | 3 | Read battleground and arena queues and answer their invitations |
 | [object.*](object.md) | 4 | Inspect whether an entity exists and what type it is |
@@ -52,6 +53,7 @@ Every RPC method belongs to a domain. Each domain has its own page with the para
 | `lfg` | `getProposal`, `getDungeon`, `acceptProposal`, `rejectProposal` |
 | `trade` | `get`, `acceptRequest`, `declineRequest`, `accept`, `unaccept`, `cancel` |
 | `duel` | `get`, `accept`, `decline` |
+| `readyCheck` | `get`, `confirm` |
 | `chat` | `send`, `reply`, `getRecentWhispers` |
 | `battlefield` | `getQueues`, `acceptPort`, `leaveQueue` |
 | `object` | `exists`, `getType`, `isUnit`, `isPlayer` |

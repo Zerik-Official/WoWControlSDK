@@ -7,7 +7,7 @@ Events fall into two groups:
 | Group | Delivery | Examples |
 | --- | --- | --- |
 | WoW UI events | Pushed only after `events.subscribe` | `PLAYER_LOGIN`, `PLAYER_ENTERING_WORLD`, `UNIT_HEALTH`, `ZONE_CHANGED` |
-| SDK events | Pushed automatically | `client.screenChanged`, `client.disconnected`, `client.authChallenge*`, `client.realmList*`, `loading.*`, `friends.*`, `group.invite*`, `summon.*`, `lfg.*`, `trade.*`, `duel.*`, `battlefield.*`, `chat.whisperReceived`, `lua.*` |
+| SDK events | Pushed automatically | `client.screenChanged`, `client.disconnected`, `client.authChallenge*`, `client.realmList*`, `loading.*`, `friends.*`, `group.invite*`, `summon.*`, `lfg.*`, `trade.*`, `duel.*`, `readyCheck.*`, `battlefield.*`, `chat.whisperReceived`, `lua.*` |
 
 Every event that reaches the event pipe is also stored in the history buffer.
 
@@ -238,6 +238,10 @@ None.
 | `duel.accepted` | You accepted the duel | Duel object plus `reason: "accepted"` |
 | `duel.closed` | The request or the duel ended | Duel object plus `reason`: `"declined"`, `"cancelled"`, `"forfeited"` or `"finished"` |
 | `duel.boundsChanged` | You left or re-entered the duel area | `{"inBounds": <bool>}` |
+| `readyCheck.started` | The group leader started a ready check | [Ready check object](readycheck.md#readycheckget); `byPlayer` is `true` when you started it |
+| `readyCheck.expiring` | Ten seconds are left and you have not answered | Ready check object |
+| `readyCheck.answered` | You answered, with the launcher or the game's buttons | Ready check object with `answered: true` and `ready` |
+| `readyCheck.finished` | The ready check ended | Ready check object plus `preempted` (a new one replaced it) and `afk` (`true` when it ended without your answer) |
 | `battlefield.statusChanged` | A queue changed status | [Queue object](battlefield.md#battlefieldgetqueues) plus `previousStatusId` |
 | `battlefield.ready` | A battleground or arena is ready to enter | Queue object |
 | `chat.whisperReceived` | You received a whisper | `{"battleNet", "text", "author", "language", "status", "lineId", "guid", "presenceId", "player", "args"}`; `status` is `"AFK"`, `"DND"`, `"GM"` or empty, `presenceId` is only set for Battle.net whispers, `player` is the [Player object](#player-object) of the sender (`null` for Battle.net) and `args` holds the raw event arguments |
@@ -272,7 +276,7 @@ Social events describe the other player with a `player` object, read from the cl
 {"race": 11, "gender": 1, "classId": 7}
 ```
 
-Social, trade, duel, queue and whisper events are built from the matching WoW events (`PARTY_INVITE_REQUEST`, `CONFIRM_SUMMON`, `LFG_PROPOSAL_SHOW`, `FRIENDLIST_UPDATE`, `TRADE_*`, `DUEL_*`, `UPDATE_BATTLEFIELD_STATUS`, `CHAT_MSG_WHISPER`…) without subscribing to them, and their data is read from memory. Answers given with the game's own buttons are also reported, because the SDK follows the native functions behind those buttons. Friend events only compare entries already known in the same session, so logging in does not report every online friend. When the SDK closes a game dialog after answering for you, the WoW event it uses for that is not reported as a new SDK event.
+Social, trade, duel, queue and whisper events are built from the matching WoW events (`PARTY_INVITE_REQUEST`, `CONFIRM_SUMMON`, `LFG_PROPOSAL_SHOW`, `FRIENDLIST_UPDATE`, `TRADE_*`, `DUEL_*`, `READY_CHECK*`, `UPDATE_BATTLEFIELD_STATUS`, `CHAT_MSG_WHISPER`…) without subscribing to them, and their data is read from memory. Answers given with the game's own buttons are also reported, because the SDK follows the native functions behind those buttons. Friend events only compare entries already known in the same session, so logging in does not report every online friend. When the SDK closes a game dialog after answering for you, the WoW event it uses for that is not reported as a new SDK event.
 
 Loading events are polled from memory once per frame rather than hooked from Lua, and `loading.progress` is emitted at most once every 100 milliseconds. A loading screen is reported only while the client's loading bar exists, so the screen drawn and destroyed in the same frame when logging out to the character list does not produce events.
 

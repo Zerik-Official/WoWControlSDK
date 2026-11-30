@@ -5,6 +5,7 @@
 #include "hooks/Hooks.h"
 #include "hooks/LoadingHooks.h"
 #include "window/WindowService.h"
+#include "events/GameEventBridge.h"
 #include "events/LuaEventBridge.h"
 #include "storage/AddonStorage.h"
 #include <Windows.h>
@@ -60,6 +61,7 @@ namespace Runtime
         s_cache.update();
         Hooks::Loading::PollFlag();
         LuaEventBridge::Poll();
+        GameEventBridge::Poll();
         AddonStorage::poll();
         Hooks::Errors::Initialize();
     }

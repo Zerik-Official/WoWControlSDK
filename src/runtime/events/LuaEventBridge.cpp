@@ -93,6 +93,7 @@ namespace Runtime
             else if (name == "CancelTrade")   GameEventBridge::OnTradeRequestAnswered(false);
             else if (name == "AcceptDuel")    GameEventBridge::OnDuelAnswered(true);
             else if (name == "CancelDuel")    GameEventBridge::OnDuelAnswered(false);
+            else if (name == "ConfirmReadyCheck") GameEventBridge::OnReadyCheckAnswered(argTrue(message, 0));
         }
 
         static void pushScriptEvents()

@@ -34,6 +34,7 @@ LuaResult takeDirtyStorage();
 LuaResult realmList();
 LuaResult submitAuth(const std::string& code);
 LuaResult cancelAuth();
+LuaResult confirmReadyCheck(bool ready);
 LuaResult readStorage(const std::string& owner);
 LuaResult writeStorage(const std::string& owner, const std::string& key, const LuaValue& value);
 void     setAllowedAddons(std::optional<std::vector<std::string>> addons);
