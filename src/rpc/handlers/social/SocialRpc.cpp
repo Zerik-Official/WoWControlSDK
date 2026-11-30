@@ -6,6 +6,7 @@
 #include "core/api/SummonAPI.h"
 #include "core/api/TradeAPI.h"
 #include "core/api/DuelAPI.h"
+#include "core/api/ReadyCheckAPI.h"
 #include "core/api/BattlefieldAPI.h"
 #include "core/api/ChatAPI.h"
 #include "utils/json/Json.h"
@@ -226,6 +227,33 @@ namespace Rpc
         return onGameThread([]() { return duelResultJson(CoreAPI::Duel::Decline()); });
     }
 
+    static Json readyCheckResultJson(CoreAPI::ReadyCheckResult result)
+    {
+        switch (result)
+        {
+            case CoreAPI::ReadyCheckResult::Ok:              return SDK::okJson();
+            case CoreAPI::ReadyCheckResult::NotInWorld:      return SDK::makeErrorJson("not in world");
+            case CoreAPI::ReadyCheckResult::NoReadyCheck:    return SDK::makeErrorJson("no pending ready check");
+            case CoreAPI::ReadyCheckResult::OwnReadyCheck:   return SDK::makeErrorJson("the player started the ready check");
+            case CoreAPI::ReadyCheckResult::AlreadyAnswered: return SDK::makeErrorJson("the ready check is already answered");
+            case CoreAPI::ReadyCheckResult::Failed:          return SDK::makeErrorJson("the ready check could not be answered");
+        }
+        return SDK::makeErrorJson("unknown result");
+    }
+
+    static Json handleReadyCheckGet(const Json&)
+    {
+        return makeReadyCheckJson(CoreAPI::ReadyCheck::Get(), static_cast<uint64_t>(GetTickCount64()));
+    }
+
+    static Json handleReadyCheckConfirm(const Json& params)
+    {
+        if (!params.contains("ready") || !params["ready"].is_boolean())
+            return SDK::makeErrorJson("ready must be a boolean");
+        bool ready = params["ready"].get<bool>();
+        return onGameThread([ready]() { return readyCheckResultJson(CoreAPI::ReadyCheck::Confirm(ready)); });
+    }
+
     static Json handleBattlefieldGetQueues(const Json&)
     {
         return onGameThread([]() {
@@ -330,6 +358,8 @@ namespace Rpc
         registry.registerMethod("duel.get", handleDuelGet);
         registry.registerMethod("duel.accept", handleDuelAccept);
         registry.registerMethod("duel.decline", handleDuelDecline);
+        registry.registerMethod("readyCheck.get", handleReadyCheckGet);
+        registry.registerMethod("readyCheck.confirm", handleReadyCheckConfirm);
         registry.registerMethod("battlefield.getQueues", handleBattlefieldGetQueues);
         registry.registerMethod("battlefield.acceptPort", handleBattlefieldAcceptPort);
         registry.registerMethod("battlefield.leaveQueue", handleBattlefieldLeaveQueue);
