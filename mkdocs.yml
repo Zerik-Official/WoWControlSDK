@@ -81,6 +81,7 @@ nav:
       - lfg.*: methods/lfg.md
       - trade.*: methods/trade.md
       - duel.*: methods/duel.md
+      - readyCheck.*: methods/readycheck.md
       - battlefield.*: methods/battlefield.md
       - chat.*: methods/chat.md
       - object.*: methods/object.md
