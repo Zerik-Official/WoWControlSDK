@@ -252,7 +252,7 @@ Cuando el login se completa pero falla una espera posterior, la respuesta tambi�
 | `database busy` | La base de datos de login está ocupada |
 | `trial expired` | El periodo de prueba ha caducado |
 | `account converted` | La cuenta fue convertida |
-| `login timeout` | No llegó ningún resultado de login en 20 segundos |
+| `login timeout` | No llegó ningún resultado de login en 20 segundos, o el código que pidió el servidor no se respondió en 3 minutos |
 | `realm list timeout` | La lista de reinos no estuvo lista en 5 segundos |
 | `realm select timeout` | La pantalla de selección de personajes no apareció en 15 segundos |
 | `unknown error` | Un resultado de login sin asignar |
@@ -264,10 +264,10 @@ Cuando el login se completa pero falla una espera posterior, la respuesta tambi�
 ```
 
 !!! note
-    El método espera primero hasta 30 segundos a que la pantalla de login acepte un login y después hasta 20 segundos al resultado. Cuando se indica `realmName`, el método también espera hasta 5 segundos a la lista de reinos y hasta 15 segundos a la pantalla de selección de personajes.
+    El método espera primero hasta 30 segundos a que la pantalla de login acepte un login y después hasta 20 segundos al resultado. Mientras el servidor espera un código, esos 20 segundos dejan de contar y el método espera hasta 3 minutos a que el código se responda con [`client.submitAuthCode`](#clientsubmitauthcode), se escriba en el juego o se cancele. Cuando se indica `realmName`, el método también espera hasta 5 segundos a la lista de reinos y hasta 15 segundos a la pantalla de selección de personajes.
 
 !!! warning
-    Este método bloquea el hilo RPC mientras sondea con `Sleep(50)`. No lo llames desde código sensible al tiempo.
+    El método se ejecuta en su propio hilo, así que el pipe de comandos sigue atendiendo otras peticiones, incluidas `client.submitAuthCode` y `client.cancelAuth`, mientras espera. Un segundo `client.login` enviado durante el primero espera a que este termine.
 
 ## client.enterWorld
 
@@ -505,7 +505,7 @@ Después el login sigue como si se hubiera escrito el código: con un código in
 | `only available at the login, realm and character screens` | El personaje está en el mundo |
 
 !!! note
-    `client.login` espera hasta 20 segundos el resultado del login. Cuando el servidor pide un código, respóndelo dentro de ese tiempo, o llama a `client.login` con el código listo para enviarlo en cuanto llegue `client.authChallenge`.
+    Un `client.login` en curso sigue esperando mientras el diálogo está abierto, hasta 3 minutos, así que el código se puede enviar aunque la llamada de login todavía no haya respondido. Después la llamada devuelve el resultado del login con el código.
 
 ## client.cancelAuth
 
