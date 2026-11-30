@@ -201,6 +201,14 @@ LuaResult cancelAuth()
     }, ReadLimits{1, 10}, false);
 }
 
+LuaResult confirmReadyCheck(bool ready)
+{
+    return LuaBridge::run("confirmReadyCheck", [&](lua_State* L) -> int {
+        LuaNative::pushboolean(L, ready ? 1 : 0);
+        return 1;
+    }, ReadLimits{1, 10}, false);
+}
+
 LuaResult readStorage(const std::string& owner)
 {
     return LuaBridge::run("storageOf", [&](lua_State* L) -> int {
