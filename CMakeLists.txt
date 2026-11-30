@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WoWControlSDK VERSION 2.4.0)
+project(WoWControlSDK VERSION 2.4.1)
 
 set(CMAKE_CXX_STANDARD 17)
 
