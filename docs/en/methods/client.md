@@ -252,7 +252,7 @@ When the login succeeds but a later wait fails, the response also contains `ok: 
 | `database busy` | The login database is busy |
 | `trial expired` | The trial period expired |
 | `account converted` | The account was converted |
-| `login timeout` | No login result arrived within 20 seconds |
+| `login timeout` | No login result arrived within 20 seconds, or the code the server asked for was not answered within 3 minutes |
 | `realm list timeout` | The realm list was not ready within 5 seconds |
 | `realm select timeout` | The character select screen did not appear within 15 seconds |
 | `unknown error` | An unmapped login result |
@@ -264,10 +264,10 @@ When the login succeeds but a later wait fails, the response also contains `ok: 
 ```
 
 !!! note
-    The method first waits up to 30 seconds for the login screen to accept a login, then up to 20 seconds for the login result. When `realmName` is provided, the method also waits up to 5 seconds for the realm list and up to 15 seconds for the character select screen.
+    The method first waits up to 30 seconds for the login screen to accept a login, then up to 20 seconds for the login result. While the server waits for a code, those 20 seconds stop counting and the method waits up to 3 minutes for the code to be answered with [`client.submitAuthCode`](#clientsubmitauthcode), typed in the game or cancelled. When `realmName` is provided, the method also waits up to 5 seconds for the realm list and up to 15 seconds for the character select screen.
 
 !!! warning
-    This method blocks the RPC thread while polling with `Sleep(50)`. Do not call it from time-sensitive code.
+    The method runs on its own thread, so the command pipe keeps serving other requests, `client.submitAuthCode` and `client.cancelAuth` included, while it waits. A second `client.login` sent during the first one waits for it to finish.
 
 ## client.enterWorld
 
@@ -505,7 +505,7 @@ The login then goes on as if the code had been typed: a wrong code makes the ser
 | `only available at the login, realm and character screens` | The character is in the world |
 
 !!! note
-    `client.login` waits up to 20 seconds for the login result. When the server asks for a code, answer it within that time, or call `client.login` with the code ready to send as soon as `client.authChallenge` arrives.
+    A `client.login` in progress keeps waiting while the dialog is open, up to 3 minutes, so the code can be sent while the login call has not answered yet. The login call then returns the result of the login with the code.
 
 ## client.cancelAuth
 
