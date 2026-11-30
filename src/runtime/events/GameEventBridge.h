@@ -15,6 +15,8 @@ namespace Runtime
         void OnSummonAnswered(bool accepted);
         void OnTradeRequestAnswered(bool accepted);
         void OnDuelAnswered(bool accepted);
+        void OnReadyCheckAnswered(bool ready);
+        void Poll();
         void Suppress(const char* gameEvent);
         void Unsuppress(const char* gameEvent);
     }

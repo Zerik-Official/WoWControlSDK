@@ -30,6 +30,7 @@ Cada método RPC pertenece a un dominio. Cada dominio tiene su propia página co
 | [lfg.*](lfg.md) | 4 | Leer y responder a las propuestas del Buscador de mazmorras |
 | [trade.*](trade.md) | 6 | Leer y responder a las solicitudes de comercio y a la ventana de comercio |
 | [duel.*](duel.md) | 3 | Leer, aceptar y rechazar duelos |
+| [readyCheck.*](readycheck.md) | 2 | Leer y responder la comprobación de listos del líder |
 | [chat.*](chat.md) | 3 | Enviar chat en cualquier canal y responder a susurros |
 | [battlefield.*](battlefield.md) | 3 | Leer las colas de campos de batalla y arenas y responder a sus invitaciones |
 | [object.*](object.md) | 4 | Inspeccionar si una entidad existe y de qué tipo es |
@@ -52,6 +53,7 @@ Cada método RPC pertenece a un dominio. Cada dominio tiene su propia página co
 | `lfg` | `getProposal`, `getDungeon`, `acceptProposal`, `rejectProposal` |
 | `trade` | `get`, `acceptRequest`, `declineRequest`, `accept`, `unaccept`, `cancel` |
 | `duel` | `get`, `accept`, `decline` |
+| `readyCheck` | `get`, `confirm` |
 | `chat` | `send`, `reply`, `getRecentWhispers` |
 | `battlefield` | `getQueues`, `acceptPort`, `leaveQueue` |
 | `object` | `exists`, `getType`, `isUnit`, `isPlayer` |

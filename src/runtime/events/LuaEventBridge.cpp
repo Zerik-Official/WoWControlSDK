@@ -7,6 +7,7 @@
 #include "hooks/glue/GlueLoadHooks.h"
 #include "offsets/OffsetsSocial.h"
 #include "rpc/handlers/core/LuaJson.h"
+#include "runtime/state/GlueState.h"
 #include "utils/json/Json.h"
 #include <Windows.h>
 
@@ -43,6 +44,7 @@ namespace Runtime
             SDK::Json data = SDK::Json::object();
             if (name == "AUTH_CHALLENGE" || name == "AUTH_CHALLENGE_CLOSED")
             {
+                Runtime::Glue::setAuthChallengeOpen(name == "AUTH_CHALLENGE");
                 data["type"] = argJson(message, 0);
                 if (name == "AUTH_CHALLENGE" && data["type"] == "pin")
                 {
@@ -91,6 +93,7 @@ namespace Runtime
             else if (name == "CancelTrade")   GameEventBridge::OnTradeRequestAnswered(false);
             else if (name == "AcceptDuel")    GameEventBridge::OnDuelAnswered(true);
             else if (name == "CancelDuel")    GameEventBridge::OnDuelAnswered(false);
+            else if (name == "ConfirmReadyCheck") GameEventBridge::OnReadyCheckAnswered(argTrue(message, 0));
         }
 
         static void pushScriptEvents()
