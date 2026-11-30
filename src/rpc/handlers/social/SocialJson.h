@@ -5,6 +5,7 @@
 #include "core/api/SummonAPI.h"
 #include "core/api/TradeAPI.h"
 #include "core/api/DuelAPI.h"
+#include "core/api/ReadyCheckAPI.h"
 #include "core/api/BattlefieldAPI.h"
 #include "core/native/PlayerInfo.h"
 #include "offsets/OffsetsSocial.h"
@@ -208,6 +209,19 @@ inline SDK::Json makeDuelJson(const CoreAPI::DuelInfo& d)
     j["player"] = d.challengerGuid.isValid()
         ? PlayerInfo::toJson(d.challengerGuid)
         : PlayerInfo::toJsonByName(d.challengerName);
+    return j;
+}
+
+inline SDK::Json makeReadyCheckJson(const CoreAPI::ReadyCheckInfo& r, uint64_t nowMs)
+{
+    SDK::Json j;
+    j["pending"] = r.pending;
+    j["initiatorName"] = r.initiatorName;
+    j["player"] = PlayerInfo::toJsonByName(r.initiatorName);
+    j["byPlayer"] = r.byPlayer;
+    j["timeLeftMs"] = r.pending ? CoreAPI::ReadyCheck::TimeLeftMs(r, nowMs) : 0;
+    j["answered"] = r.answered;
+    j["ready"] = r.answered ? SDK::Json(r.ready) : SDK::Json(nullptr);
     return j;
 }
 
