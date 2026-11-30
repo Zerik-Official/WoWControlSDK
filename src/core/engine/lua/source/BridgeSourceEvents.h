@@ -51,13 +51,17 @@ local internalHooks = {
     "ConfirmSummon", "CancelSummon",
     "BeginTrade", "CancelTrade",
     "AcceptDuel", "CancelDuel",
+    "ConfirmReadyCheck",
 }
 
 if type(hooksecurefunc) == "function" then
     for _, name in ipairs(internalHooks) do
         if type(_G[name]) == "function" then
-            hooksecurefunc(name, function()
-                if name == "AcceptGroup" and type(GetLFGRoles) == "function" then
+            hooksecurefunc(name, function(...)
+                if name == "ConfirmReadyCheck" then
+                    local ready = ...
+                    push("internal", name, nil, ready == 1 or ready == true)
+                elseif name == "AcceptGroup" and type(GetLFGRoles) == "function" then
                     local _, tank, healer, damage = GetLFGRoles()
                     push("internal", name, nil, tank and true or false, healer and true or false, damage and true or false)
                 else
@@ -66,6 +70,17 @@ if type(hooksecurefunc) == "function" then
             end)
         end
     end
+end
+
+function bridge.confirmReadyCheck(ready)
+    if type(ConfirmReadyCheck) ~= "function" then
+        error("no ready check is pending", 0)
+    end
+    ConfirmReadyCheck(ready and 1 or nil)
+    if type(ReadyCheckFrame) == "table" and type(ReadyCheckFrame.Hide) == "function" then
+        ReadyCheckFrame:Hide()
+    end
+    return true
 end
 
 bridge.events = {}
