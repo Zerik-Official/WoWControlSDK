@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WoWControlSDK VERSION 2.4.1)
+project(WoWControlSDK VERSION 2.5.0)
 
 set(CMAKE_CXX_STANDARD 17)
 
@@ -71,6 +71,7 @@ add_library(WoWControlSDK SHARED
     src/core/api/LfgAPI.cpp
     src/core/api/TradeAPI.cpp
     src/core/api/DuelAPI.cpp
+    src/core/api/ReadyCheckAPI.cpp
     src/core/api/BattlefieldAPI.cpp
     src/core/api/ChatAPI.cpp
 
