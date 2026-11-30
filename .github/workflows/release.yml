@@ -142,7 +142,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}"
-          $notes = (Get-Content "docs/releases/$version.md" -Raw).TrimEnd()
+          $notes = (Get-Content "docs/releases/$version.md" -Raw -Encoding UTF8).TrimEnd()
           $fence = '```'
 
           if ($notes -notmatch '(?m)^## Package contents') {
