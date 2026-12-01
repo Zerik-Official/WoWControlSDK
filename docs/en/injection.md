@@ -85,9 +85,11 @@ Any DLL injector can be used, such as [Cheat Engine](https://www.cheatengine.org
 
 The SDK itself does not depend on the included injector. The injector only automates the launch, injection and pipe synchronization.
 
-## Manual map (experimental)
+## Manual map
 
-`--manual-map` is experimental: it loads `WoWControlSDK.dll` without calling `LoadLibrary`. The injector reads the PE file, reserves `SizeOfImage` bytes in the game process, copies the headers and sections, applies `IMAGE_REL_BASED_HIGHLOW` relocations, loads every dependency inside the game and resolves the IAT, sets the page protections of each section and calls the DLL entry point with `DLL_PROCESS_ATTACH`. The freeze-sync flow is unchanged: the pipe and `auth.init` are completed before `ResumeThread`.
+`--manual-map` loads `WoWControlSDK.dll` without calling `LoadLibrary`. The injector reads the PE file, reserves `SizeOfImage` bytes in the game process, copies the headers and sections, and runs a single shellcode inside the target that applies `IMAGE_REL_BASED_HIGHLOW` relocations, loads every dependency and resolves the IAT, registers the image with the ntdll loader, runs TLS callbacks and sets section protections before invoking the entry point with `DLL_PROCESS_ATTACH`. The freeze-sync flow is unchanged: the pipe and `auth.init` are completed before `ResumeThread`.
+
+Loader registration uses `LdrpHandleTlsData` and `RtlInsertInvertedFunctionTable`, resolved by signature from the installed `ntdll.dll`. Windows then initializes TLS for every thread in the process and validates SEH handlers for the mapped image.
 
 ```cmd
 WowInjector.exe --wow "C:\World of Warcraft\Wow.exe" --dll "bin\release\WoWControlSDK.dll" --manual-map --no-auth
@@ -99,10 +101,11 @@ The DLL is not registered in the PEB module lists, so `LoadLibrary` and `GetModu
 
 - **x86 only.** PE32 images with `HIGHLOW` relocations are supported; other relocation types are skipped. If the preferred base is unavailable, the DLL must have a relocation table.
 - **Imports.** Every imported DLL is also loaded in the game process: resolving only in the injector leaves addresses that may not exist in the target. When a module has the same base in both processes, the local `GetProcAddress` result is reused; if the bases differ, resolution runs inside the game. System DLLs usually match, and a third-party DLL with ASLR no longer breaks the IAT.
-- **TLS.** If the DLL has a TLS directory, an index is allocated with `TlsAlloc` in the target and the `DLL_PROCESS_ATTACH` callbacks run before the entry point. Callbacks run on a thread created by the injector, not on the game's main thread; there are no `DLL_THREAD_ATTACH` or `DLL_THREAD_DETACH` callbacks for later threads, and no `DLL_PROCESS_DETACH`, because the image is never unloaded.
+- **Loader compatibility.** The ntdll signatures are verified on Windows 10 21H2/22H2 (builds 19041 and 19045). On another Windows version the injector warns if it cannot resolve them and falls back to `LoadLibrary`.
+- **TLS and SEH.** The image is registered with the loader, so Windows manages per-thread TLS and exception validation. `DLL_PROCESS_ATTACH` callbacks run before the entry point; there is no `DLL_PROCESS_DETACH` because the image is never unloaded.
 - **No unload.** There is no `FreeLibrary` equivalent: the mapped image stays until the process exits.
 - `--manual-map` does not affect `--call`: that mode still loads the DLL in the injector with `LoadLibraryA`.
-- If mapping fails, the injector warns and retries with `LoadLibrary`, so the game is not closed. On clients that protect their CRT DLLs (such as some `Wow.exe` 3.3.5a builds), threads created by the SDK can fail while initializing the CRT `_onexit` table; the classic path is used then.
+- If mapping fails, the injector warns and retries with `LoadLibrary`, so the game is not closed.
 
 If the DLL calls `GetModuleHandle` with its own name, it returns `NULL`: without a PEB entry, the loader does not know the module.
 
