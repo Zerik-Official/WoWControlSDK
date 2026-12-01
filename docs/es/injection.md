@@ -85,9 +85,11 @@ Se puede usar cualquier inyector de DLL, como [Cheat Engine](https://www.cheaten
 
 El SDK no depende del inyector incluido. El inyector solo automatiza el lanzamiento, la inyección y la sincronización del pipe.
 
-## Manual map (experimental)
+## Manual map
 
-`--manual-map` es una opción experimental: carga `WoWControlSDK.dll` sin pasar por `LoadLibrary`. El inyector lee el archivo PE, reserva `SizeOfImage` bytes en el proceso del juego, copia las cabeceras y las secciones, aplica las relocaciones `IMAGE_REL_BASED_HIGHLOW`, carga cada dependencia dentro del juego y resuelve la IAT, ajusta las protecciones de cada sección y llama al punto de entrada con `DLL_PROCESS_ATTACH`. El flujo congelar-sincronizar no cambia: el pipe y `auth.init` se esperan antes de `ResumeThread`.
+`--manual-map` carga `WoWControlSDK.dll` sin pasar por `LoadLibrary`. El inyector lee el archivo PE, reserva `SizeOfImage` bytes en el proceso del juego, copia las cabeceras y las secciones y ejecuta un único shellcode dentro del destino que aplica las relocaciones `IMAGE_REL_BASED_HIGHLOW`, carga cada dependencia y resuelve la IAT, registra la imagen en el loader de ntdll, llama los callbacks TLS y ajusta las protecciones antes de invocar el punto de entrada con `DLL_PROCESS_ATTACH`. El flujo congelar-sincronizar no cambia: el pipe y `auth.init` se esperan antes de `ResumeThread`.
+
+El registro en el loader se hace con `LdrpHandleTlsData` y `RtlInsertInvertedFunctionTable`, resolvidos por firma en el `ntdll.dll` del equipo. Así Windows inicializa el TLS de todos los hilos del proceso y valida los manejadores SEH de la imagen mapeada.
 
 ```cmd
 WowInjector.exe --wow "C:\World of Warcraft\Wow.exe" --dll "bin\release\WoWControlSDK.dll" --manual-map --no-auth
@@ -99,10 +101,11 @@ La DLL no se registra en las listas de módulos del PEB, así que `LoadLibrary` 
 
 - **Solo x86.** Se admiten imágenes PE32 y relocaciones `HIGHLOW`; los demás tipos se omiten. Si la base preferida no está libre, la DLL necesita tabla de relocaciones.
 - **Imports.** Cada DLL importada se carga también en el proceso del juego, porque resolver solo en el inyector deja direcciones que pueden no existir en el destino. Cuando un módulo tiene la misma base en ambos procesos se reutiliza `GetProcAddress` local; si las bases difieren, la resolución se hace dentro del juego. Las DLL del sistema suelen coincidir; una DLL de terceros con ASLR ya no rompe la IAT.
-- **TLS.** Si la DLL tiene directorio TLS, se reserva un índice con `TlsAlloc` en el proceso destino y se ejecutan los callbacks de `DLL_PROCESS_ATTACH` antes del punto de entrada. Los callbacks corren en un hilo creado por el inyector, no en el hilo principal del juego; no se reciben `DLL_THREAD_ATTACH` ni `DLL_THREAD_DETACH` para hilos posteriores, ni `DLL_PROCESS_DETACH`, porque la imagen nunca se descarga.
+- **Compatibilidad del loader.** Las firmas de `ntdll` están verificadas en Windows 10 21H2/22H2 (compilaciones 19041 y 19045). En otra versión de Windows el inyector avisa si no puede resolverlas y usa `LoadLibrary` como fallback.
+- **TLS y SEH.** La imagen se registra en el loader, por lo que Windows gestiona el TLS por hilo y la validación de excepciones. Se ejecutan los callbacks de `DLL_PROCESS_ATTACH` antes del punto de entrada; no hay `DLL_PROCESS_DETACH` porque la imagen nunca se descarga.
 - **Sin desinstalación.** No hay un equivalente a `FreeLibrary`: la imagen mapeada permanece hasta que termina el proceso.
 - `--manual-map` no afecta a `--call`: ese modo sigue cargando la DLL en el inyector con `LoadLibraryA`.
-- Si el mapeo falla, el inyector avisa y reintenta con `LoadLibrary`, para no cerrar el juego. En clientes que protegen los DLL del CRT (como algunos `Wow.exe` 3.3.5a), los hilos que crea el SDK pueden fallar al inicializar la tabla `_onexit` del CRT; en ese caso se usa la vía clásica.
+- Si el mapeo falla, el inyector avisa y reintenta con `LoadLibrary`, para no cerrar el juego.
 
 Si la DLL usa `GetModuleHandle` sobre su propio nombre, obtendrá `NULL`: al no estar en el PEB, el módulo no existe para el loader.
 
