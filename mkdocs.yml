@@ -58,6 +58,7 @@ plugins:
             Operations: Operación
             Building: Compilación
             Desktop client: Cliente de escritorio
+            ntdll symbols: Símbolos de ntdll
             Releases: Versiones
             Documentation site: Sitio de documentación
             Glossary: Glosario
@@ -91,6 +92,7 @@ nav:
   - Operations:
       - Building: operations/building.md
       - Desktop client: operations/cli.md
+      - ntdll symbols: operations/ntdll-symbols.md
       - Releases: operations/releases.md
       - Documentation site: operations/documentation.md
   - Glossary: glossary.md
