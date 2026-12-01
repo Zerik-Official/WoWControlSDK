@@ -101,7 +101,7 @@ The DLL is not registered in the PEB module lists, so `LoadLibrary` and `GetModu
 
 - **x86 only.** PE32 images with `HIGHLOW` relocations are supported; other relocation types are skipped. If the preferred base is unavailable, the DLL must have a relocation table.
 - **Imports.** Every imported DLL is also loaded in the game process: resolving only in the injector leaves addresses that may not exist in the target. When a module has the same base in both processes, the local `GetProcAddress` result is reused; if the bases differ, resolution runs inside the game. System DLLs usually match, and a third-party DLL with ASLR no longer breaks the IAT.
-- **Loader compatibility.** The ntdll signatures are verified on Windows 10 21H2/22H2 (builds 19041 and 19045). On another Windows version the injector warns if it cannot resolve them and falls back to `LoadLibrary`.
+- **Loader compatibility.** The injector identifies the running ntdll by the PDB GUID and Age in its CodeView record and looks up both RVAs in an embedded table covering 335 x86 builds resolved from official symbols. If the build is not in the table, it tries a PDB lookup when `_NT_SYMBOL_PATH` is set, then the byte signatures, and finally falls back to `LoadLibrary`.
 - **TLS and SEH.** The image is registered with the loader, so Windows manages per-thread TLS and exception validation. `DLL_PROCESS_ATTACH` callbacks run before the entry point; there is no `DLL_PROCESS_DETACH` because the image is never unloaded.
 - **No unload.** There is no `FreeLibrary` equivalent: the mapped image stays until the process exits.
 - `--manual-map` does not affect `--call`: that mode still loads the DLL in the injector with `LoadLibraryA`.
