@@ -33,18 +33,6 @@ const BYTE* findPattern(const BYTE* start, SIZE_T size, const BYTE* pattern, SIZ
     return nullptr;
 }
 
-const BYTE* findFunctionStart(const BYTE* begin, const BYTE* hit)
-{
-    for (const BYTE* p = hit; p >= begin + 4; --p)
-    {
-        if (p[0] == 0x8B && p[1] == 0xFF && p[2] == 0x55 && p[3] == 0x8B && p[4] == 0xEC)
-            return p;
-        if (p[0] == 0x55 && p[1] == 0x8B && p[2] == 0xEC)
-            return p;
-    }
-    return nullptr;
-}
-
 bool getNtdllTextRange(BYTE** text, SIZE_T* size)
 {
     HMODULE ntdll = GetModuleHandleA("ntdll.dll");
@@ -105,17 +93,18 @@ RegisterTlsDataFn findRegisterTlsData()
         return nullptr;
 
     const BYTE* hit = findPattern(text, size, tlsPattern, sizeof(tlsPattern));
-    if (hit == nullptr)
-        hit = findPattern(text, size, tlsPatternRs4, sizeof(tlsPatternRs4));
-    if (hit == nullptr)
-        hit = findPattern(text, size, tlsPatternRs3, sizeof(tlsPatternRs3));
-    if (hit == nullptr)
-        return nullptr;
+    if (hit != nullptr && hit - text >= 0x2C)
+        return (RegisterTlsDataFn)(hit - 0x2C);
 
-    const BYTE* function = findFunctionStart(text, hit);
-    if (function == nullptr)
-        return nullptr;
-    return (RegisterTlsDataFn)function;
+    hit = findPattern(text, size, tlsPatternRs4, sizeof(tlsPatternRs4));
+    if (hit != nullptr && hit - text >= 0x18)
+        return (RegisterTlsDataFn)(hit - 0x18);
+
+    hit = findPattern(text, size, tlsPatternRs3, sizeof(tlsPatternRs3));
+    if (hit != nullptr && hit - text >= 0x18)
+        return (RegisterTlsDataFn)(hit - 0x18);
+
+    return nullptr;
 }
 
 }
