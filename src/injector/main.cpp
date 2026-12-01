@@ -170,7 +170,7 @@ int main(int argc, char* argv[])
         return callDll(args.dllPath, args.callMethod);
 
     if (args.manualMap)
-        fprintf(stderr, "[injector] warning: --manual-map is experimental and may fail during SDK startup\n");
+        fprintf(stderr, "[injector] manual map mode enabled\n");
 
     std::string token;
     if (args.tokenStdin)
