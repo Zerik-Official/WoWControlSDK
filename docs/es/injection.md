@@ -52,6 +52,7 @@ Usa `--no-auth` en su lugar para herramientas de desarrollo locales. Registra `{
 | `--wait <ms>` | Milisegundos a esperar cuando `--no-pipe` está activo. Por defecto, `500`. |
 | `--kill` | Mata un proceso `Wow.exe` existente antes de lanzar. |
 | `--hidden` | Mantiene oculta la ventana del juego hasta [`window.show`](methods/window.md#windowsetstarthidden), para lanzamientos headless. Se envía con el juego todavía congelado; no se puede combinar con `--no-pipe`. |
+| `--manual-map` | Mapea la DLL en memoria en lugar de usar `LoadLibrary`. Consulta [Manual map](#manual-map). |
 | `--wow-args <str>` | Argumentos extra para `Wow.exe`. |
 | `--pipe-cmd <json>` | Envía un comando JSON-RPC cuando el pipe está listo. Repetible. El token de sesión se añade a cada comando automáticamente. |
 | `--call <method>` | Carga la DLL sin iniciar el juego e imprime la respuesta de un método que funciona fuera de él. Solo necesita `--dll`. Consulta [Leer la DLL sin el juego](#leer-la-dll-sin-el-juego). |
@@ -83,6 +84,30 @@ Se puede usar cualquier inyector de DLL, como [Cheat Engine](https://www.cheaten
 - El primer cliente que llame a `auth.init` configura la autenticación.
 
 El SDK no depende del inyector incluido. El inyector solo automatiza el lanzamiento, la inyección y la sincronización del pipe.
+
+## Manual map
+
+`--manual-map` carga `WoWControlSDK.dll` sin pasar por `LoadLibrary`. El inyector lee el archivo PE, reserva `SizeOfImage` bytes en el proceso del juego, copia las cabeceras y las secciones y ejecuta un único shellcode dentro del destino que aplica las relocaciones `IMAGE_REL_BASED_HIGHLOW`, carga cada dependencia y resuelve la IAT, registra la imagen en el loader de ntdll, llama los callbacks TLS y ajusta las protecciones antes de invocar el punto de entrada con `DLL_PROCESS_ATTACH`. El flujo congelar-sincronizar no cambia: el pipe y `auth.init` se esperan antes de `ResumeThread`.
+
+El registro en el loader se hace con `LdrpHandleTlsData` y `RtlInsertInvertedFunctionTable`, resolvidos por firma en el `ntdll.dll` del equipo. Así Windows inicializa el TLS de todos los hilos del proceso y valida los manejadores SEH de la imagen mapeada.
+
+```cmd
+WowInjector.exe --wow "C:\World of Warcraft\Wow.exe" --dll "bin\release\WoWControlSDK.dll" --manual-map --no-auth
+```
+
+La DLL no se registra en las listas de módulos del PEB, así que `LoadLibrary` y `GetModuleHandle` no la encuentran por nombre. La imagen existe solo en la memoria del juego y se descarta al terminar el proceso. El inyector también ofrece `injectManualMapFromBuffer` para cargar una imagen PE desde un buffer en memoria, sin escribir un archivo temporal en disco.
+
+### Limitaciones conocidas
+
+- **Solo x86.** Se admiten imágenes PE32 y relocaciones `HIGHLOW`; los demás tipos se omiten. Si la base preferida no está libre, la DLL necesita tabla de relocaciones.
+- **Imports.** Cada DLL importada se carga también en el proceso del juego, porque resolver solo en el inyector deja direcciones que pueden no existir en el destino. Cuando un módulo tiene la misma base en ambos procesos se reutiliza `GetProcAddress` local; si las bases difieren, la resolución se hace dentro del juego. Las DLL del sistema suelen coincidir; una DLL de terceros con ASLR ya no rompe la IAT.
+- **Compatibilidad del loader.** El inyector identifica el ntdll en ejecución por el GUID y Age del PDB en su registro CodeView y busca ambos RVA en una tabla integrada con 335 builds x86 resueltas con símbolos oficiales. Si la build no está en la tabla, intenta la resolución por PDB cuando está definido `_NT_SYMBOL_PATH`, después las firmas de bytes y, por último, usa `LoadLibrary`.
+- **TLS y SEH.** La imagen se registra en el loader, por lo que Windows gestiona el TLS por hilo y la validación de excepciones. Se ejecutan los callbacks de `DLL_PROCESS_ATTACH` antes del punto de entrada; no hay `DLL_PROCESS_DETACH` porque la imagen nunca se descarga.
+- **Sin desinstalación.** No hay un equivalente a `FreeLibrary`: la imagen mapeada permanece hasta que termina el proceso.
+- `--manual-map` no afecta a `--call`: ese modo sigue cargando la DLL en el inyector con `LoadLibraryA`.
+- Si el mapeo falla, el inyector avisa y reintenta con `LoadLibrary`, para no cerrar el juego.
+
+Si la DLL usa `GetModuleHandle` sobre su propio nombre, obtendrá `NULL`: al no estar en el PEB, el módulo no existe para el loader.
 
 ## Comandos de arranque
 
