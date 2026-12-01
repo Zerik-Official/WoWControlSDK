@@ -36,6 +36,11 @@ bool injectManualMapFromBuffer(HANDLE process, const void* buffer, SIZE_T size, 
     if (!manualmap::parsePe((const BYTE*)buffer, size, pe))
         return false;
 
+    manualmap::InsertInvertedFunctionTableFn insertFn = nullptr;
+    manualmap::RegisterTlsDataFn tlsFn = nullptr;
+    if (!manualmap::resolveNativeRoutines(&insertFn, &tlsFn))
+        return manualmap::fail("native loader routines unavailable");
+
     LPVOID remote = VirtualAllocEx(
         process, (LPVOID)(DWORD_PTR)pe.imageBase, pe.sizeOfImage,
         MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE
@@ -63,12 +68,8 @@ bool injectManualMapFromBuffer(HANDLE process, const void* buffer, SIZE_T size, 
     context.reason = DLL_PROCESS_ATTACH;
     context.reserved = nullptr;
     context.result = 0;
-    context.insertInvertedFunctionTable = manualmap::findInsertInvertedFunctionTable();
-    if (context.insertInvertedFunctionTable == nullptr)
-        fprintf(stderr, "[injector] manual-map: warning: inverted function table registration unavailable\n");
-    context.registerTlsData = manualmap::findRegisterTlsData();
-    if (context.registerTlsData == nullptr)
-        fprintf(stderr, "[injector] manual-map: warning: native TLS registration unavailable\n");
+    context.insertInvertedFunctionTable = insertFn;
+    context.registerTlsData = tlsFn;
 
     if (!context.loadLibrary || !context.getProcAddress || !context.virtualProtect)
     {
@@ -105,7 +106,6 @@ bool injectManualMapFromBuffer(HANDLE process, const void* buffer, SIZE_T size, 
     );
     if (!contextMemory)
     {
-        releaseRemote(process, loaderEntry, loaderEntrySize);
         releaseRemote(process, noop, sizeof(noopCode));
         VirtualFreeEx(process, remote, 0, MEM_RELEASE);
         return manualmap::fail("VirtualAllocEx (mapping context)");
@@ -116,7 +116,6 @@ bool injectManualMapFromBuffer(HANDLE process, const void* buffer, SIZE_T size, 
     if (!code)
     {
         VirtualFreeEx(process, contextMemory, 0, MEM_RELEASE);
-        releaseRemote(process, loaderEntry, loaderEntrySize);
         releaseRemote(process, noop, sizeof(noopCode));
         VirtualFreeEx(process, remote, 0, MEM_RELEASE);
         return manualmap::fail("VirtualAllocEx (shellcode)");
@@ -137,7 +136,6 @@ bool injectManualMapFromBuffer(HANDLE process, const void* buffer, SIZE_T size, 
 
     releaseRemote(process, code, codeSize);
     VirtualFreeEx(process, contextMemory, 0, MEM_RELEASE);
-    releaseRemote(process, loaderEntry, loaderEntrySize);
     releaseRemote(process, noop, sizeof(noopCode));
 
     if (!ok)
