@@ -7,8 +7,7 @@ namespace manualmap {
 typedef void (__fastcall* InsertInvertedFunctionTableFn)(PVOID, ULONG);
 typedef LONG (__fastcall* RegisterTlsDataFn)(PVOID);
 
-InsertInvertedFunctionTableFn findInsertInvertedFunctionTable();
-RegisterTlsDataFn findRegisterTlsData();
+bool resolveNativeRoutines(InsertInvertedFunctionTableFn* insertFn, RegisterTlsDataFn* tlsFn);
 
 struct PeInfo
 {
